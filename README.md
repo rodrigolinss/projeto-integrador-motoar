@@ -147,37 +147,162 @@ serializadas em `data_export.json` e são exibidas no dashboard.
 
 ## 🚀 Como executar
 
-### 1. Pipeline e modelo (Python)
+### 0. Pré-requisitos
 
-> Requisitos: **Python 3.10+**
+| Ferramenta | Versão mínima | Para que serve |
+|------------|---------------|----------------|
+| **Python** | 3.10+ | Pipeline de dados, modelo e apps Streamlit |
+| **Node.js** | 18+ | Dashboard React (Vite) |
+| **npm** | 9+ | Vem com o Node |
+| **Git** | qualquer recente | Clonar o repositório |
+
+> Verifique no terminal: `python3 --version`, `node --version`, `npm --version`.
+
+### 1. Clonar o repositório
 
 ```bash
-pip install pandas numpy scikit-learn xgboost openpyxl pyarrow
-
-python motoar_pipeline.py     # limpeza dos dados brutos → data/clean/
-python build_data.py          # gera data_export.json + treina o modelo
+git clone https://github.com/rodrigolinss/projeto-integrador-motoar.git
+cd projeto-integrador-motoar
 ```
 
-### 2. Dashboard web (React + Vite)
+### 2. Pipeline e modelo (Python)
 
-> Requisitos: **Node 18+**
+#### 2.1. Criar ambiente virtual *(recomendado)*
+
+**macOS / Linux**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+**Windows (PowerShell)**
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+#### 2.2. Instalar dependências
+
+```bash
+pip install --upgrade pip
+pip install pandas numpy scikit-learn xgboost openpyxl pyarrow
+```
+
+> Se quiser rodar também os apps Streamlit (`motoar_app.py` / `motoar_app2.py`),
+> instale também: `pip install streamlit plotly reportlab`.
+
+#### 2.3. Rodar o pipeline de limpeza
+
+O pipeline lê os dois CSV/XLSX brutos e gera os arquivos limpos em `data/clean/`.
+
+```bash
+# o nome do arquivo INMET no repo tem espaços — passe explicitamente:
+python motoar_pipeline.py --inmet "ESTACOES AUTOMATICAS _ DADOS BRUTO 2025.xlsx"
+```
+
+Outras opções úteis:
+
+```bash
+python motoar_pipeline.py --fmt csv          # salva CSV em vez de Parquet
+python motoar_pipeline.py --skip-cross       # pula validação cruzada
+python motoar_pipeline.py --out saida_custom # diretório de saída diferente
+```
+
+Saídas em `data/clean/`:
+
+- `iqair_clean.parquet` (ou `.csv`)
+- `inmet_clean.parquet` (ou `.csv`)
+- `pipeline_report.json` — resumo da execução
+
+#### 2.4. Gerar o JSON do dashboard + treinar o modelo
+
+```bash
+python build_data.py
+```
+
+Isso produz **`data_export.json`** na raiz do projeto, com todas as
+agregações (séries horárias, mensais, heatmap, correlações, histogramas)
+e treina o modelo. As métricas reportadas no console devem bater com:
+
+```
+✓ IQAir processado: 36.301 registros
+✓ INMET processado: 8.280 registros
+✓ Modelo treinado: MAE=2.638, R²=0.834
+```
+
+### 3. Dashboard web (React + Vite)
+
+#### 3.1. Atualizar o JSON consumido pelo front *(quando rodar o pipeline de novo)*
+
+O `App.tsx` importa `motoar-web/src/data.json`. Depois de rodar
+`build_data.py`, copie o arquivo gerado para dentro do front:
+
+**macOS / Linux**
+```bash
+cp data_export.json motoar-web/src/data.json
+```
+
+**Windows (PowerShell)**
+```powershell
+Copy-Item data_export.json motoar-web\src\data.json -Force
+```
+
+> Se você só quer ver o dashboard com os dados que já estão versionados,
+> **pule este passo** — o `data.json` já está commitado no repo.
+
+#### 3.2. Instalar dependências e rodar
 
 ```bash
 cd motoar-web
 npm install
-npm run dev                   # http://localhost:5173
+npm run dev
 ```
+
+Abra **http://localhost:5173** no navegador.
 
 | Comando | O que faz |
 |---------|-----------|
-| `npm run dev` | Inicia servidor de desenvolvimento com HMR |
-| `npm run build` | Build de produção em `dist/` |
-| `npm run preview` | Serve o build localmente |
-| `npm run lint` | Roda ESLint |
+| `npm run dev` | Servidor de desenvolvimento com HMR |
+| `npm run build` | Build de produção em `motoar-web/dist/` |
+| `npm run preview` | Serve o build localmente para testar |
+| `npm run lint` | Roda ESLint no código |
 
-O dashboard lê `motoar-web/src/data.json` (cópia do `data_export.json`) e
-renderiza os gráficos com Recharts. O botão **Exportar PDF** gera o
-relatório completo via `html2pdf.js`.
+Para gerar o **relatório em PDF**, abra o dashboard e clique em
+**Exportar PDF** no canto superior — o `html2pdf.js` renderiza a página
+inteira em PDF A4.
+
+### 4. (Opcional) Apps Streamlit
+
+Versões alternativas de análise interativa, com Plotly:
+
+```bash
+pip install streamlit plotly reportlab
+streamlit run motoar_app.py      # ou motoar_app2.py
+```
+
+Acesse **http://localhost:8501**.
+
+### ✅ Checklist rápido
+
+- [ ] Python 3.10+ e Node 18+ instalados
+- [ ] Repositório clonado
+- [ ] `pip install` das dependências Python
+- [ ] `python motoar_pipeline.py --inmet "ESTACOES AUTOMATICAS _ DADOS BRUTO 2025.xlsx"`
+- [ ] `python build_data.py`
+- [ ] (se rodou o pipeline) `cp data_export.json motoar-web/src/data.json`
+- [ ] `cd motoar-web && npm install && npm run dev`
+- [ ] Abrir **http://localhost:5173** 🎉
+
+### 🛟 Troubleshooting
+
+| Problema | Solução |
+|----------|---------|
+| `FileNotFoundError: ESTACOES_AUTOMATICAS___DADOS_BRUTO_2025.xlsx` | Use `--inmet "ESTACOES AUTOMATICAS _ DADOS BRUTO 2025.xlsx"` (o arquivo no repo tem espaços) |
+| `ModuleNotFoundError: No module named 'xgboost'` | `pip install xgboost` — sem ele o `build_data.py` cai no `GradientBoosting` |
+| `Engine 'pyarrow' is required` ao salvar Parquet | `pip install pyarrow`, ou rode com `--fmt csv` |
+| Vite não acha `data.json` | Confira que o arquivo existe em `motoar-web/src/data.json` |
+| `npm install` lento ou trava | Apague `node_modules/` e `package-lock.json` e rode de novo |
+| Porta 5173 ocupada | `npm run dev -- --port 3000` |
 
 ## 📈 Principais achados
 
