@@ -37,20 +37,6 @@ const modelData = data.model.sample_real.slice(0, 30).map((r: number, i: number)
   Previsto: data.model.sample_predicted[i],
 }));
 
-const hourlyBySeasonData = data.inmet.hourly_by_season.Chuva.map((val: number, i: number) => ({
-  hour: `${i}h`,
-  Chuva: val,
-  Seca: data.inmet.hourly_by_season.Seca[i],
-  Transicao: data.inmet.hourly_by_season["Transição"][i]
-}));
-
-const hourlyBySensorData = data.iqair.hourly_by_sensor.Brasilia.map((val: number, i: number) => ({
-  hour: `${i}h`,
-  Brasilia: val,
-  Escola: data.iqair.hourly_by_sensor["Escola 115 Norte"][i],
-  Finatec: data.iqair.hourly_by_sensor.Finatec[i],
-  Gama: data.iqair.hourly_by_sensor["Unb Odisseia Gama"][i]
-}));
 
 const scatterData = data.inmet.scatter_pm25_no2.no2.map((val: number, i: number) => ({
   no2: val,
@@ -79,15 +65,14 @@ const featureImportanceData = data.model.features.map((f: string, i: number) => 
 })).sort((a: any, b: any) => b.importance - a.importance);
 
 // Boxplot data por sensor
-const boxPlotData = data.iqair.sensors.map((s: string) => ({
-  sensor: s.replace('Unb Odisseia ',''),
-  min: data.iqair.aqi_box_by_sensor[s].min,
-  q1: data.iqair.aqi_box_by_sensor[s].q1,
-  median: data.iqair.aqi_box_by_sensor[s].median,
-  q3: data.iqair.aqi_box_by_sensor[s].q3,
-  max: data.iqair.aqi_box_by_sensor[s].max,
-  mean: +data.iqair.aqi_box_by_sensor[s].mean.toFixed(1),
-}));
+const boxPlotData = data.iqair.sensors.map((s: string) => {
+  const box = (data.iqair.aqi_box_by_sensor as Record<string, {min:number;q1:number;median:number;q3:number;max:number;mean:number}>)[s];
+  return {
+    sensor: s.replace('Unb Odisseia ',''),
+    min: box.min, q1: box.q1, median: box.median, q3: box.q3, max: box.max,
+    mean: +box.mean.toFixed(1),
+  };
+});
 
 // % acima OMS por mes
 const omsData = data.inmet.pct_above_oms_15.map((v: number, i: number) => ({
@@ -136,11 +121,11 @@ export default function App() {
     if (!element) { setIsExporting(false); setShowReport(false); return; }
 
     const opt = {
-      margin: [15, 15, 15, 15],
+      margin: [15, 15, 15, 15] as [number, number, number, number],
       filename: 'MotoAR_Relatorio_Completo.pdf',
-      image: { type: 'jpeg', quality: 0.95 },
+      image: { type: 'jpeg' as const, quality: 0.95 },
       html2canvas: { scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff' },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' as const },
       pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
     };
 
@@ -656,7 +641,7 @@ export default function App() {
                             <CartesianGrid strokeDasharray="3 3" stroke={chartProps.cartesianStroke} vertical={false} />
                             <XAxis dataKey="month" stroke={chartProps.axisStroke} fontSize={12} fontWeight={700} />
                             <YAxis stroke={chartProps.axisStroke} fontSize={12} unit="%" />
-                            <RechartsTooltip contentStyle={TooltipStyle} formatter={(v: number) => `${v.toFixed(1)}%`} />
+                            <RechartsTooltip contentStyle={TooltipStyle} formatter={(v) => `${(v as number).toFixed(1)}%`} />
                             <Bar dataKey="pct" fill={getCssVar('--c2')} name="% > OMS" />
                           </BarChart>
                         </ResponsiveContainer>
@@ -706,7 +691,7 @@ export default function App() {
                           <BarChart data={featureImportanceData} layout="vertical" margin={{ left: 60 }}>
                             <XAxis type="number" stroke={chartProps.axisStroke} fontSize={12} unit="%" />
                             <YAxis dataKey="name" type="category" stroke={chartProps.axisStroke} fontSize={11} fontWeight={700} />
-                            <RechartsTooltip contentStyle={TooltipStyle} formatter={(v: number) => `${v.toFixed(2)}%`} />
+                            <RechartsTooltip contentStyle={TooltipStyle} formatter={(v) => `${(v as number).toFixed(2)}%`} />
                             <Bar dataKey="importance" fill={getCssVar('--c1')} name="Importância" />
                           </BarChart>
                         </ResponsiveContainer>
